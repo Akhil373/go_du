@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -17,8 +16,18 @@ func main() {
 	var path string
 	var progress atomic.Int64
 	var size int64
+	var err error
 	result := make(chan int64)
 	done := make(chan int)
+
+	if len(os.Args) < 2 {
+		path, err = os.Getwd()
+		if err != nil {
+			log.Fatal(err)
+		}
+	} else {
+		path = os.Args[1]
+	}
 
 	start := time.Now()
 	top := &TopHeap{
@@ -26,11 +35,10 @@ func main() {
 	}
 	heap.Init(&top.Heap)
 
-	path = selectPath()
 	fmt.Println("Path selected:", path)
 
 	ticker := time.NewTicker(500 * time.Millisecond)
-	path, err := filepath.EvalSymlinks(path)
+	path, err = filepath.EvalSymlinks(path)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -99,6 +107,10 @@ func (h *MinHeap) Pop() any {
 	x := old[n-1]
 	*h = old[0 : n-1]
 	return x
+}
+
+func selectPath() (path string) {
+	return path
 }
 
 func formatSize(size int64) (string, float64) {
@@ -174,22 +186,4 @@ func dirSize(root string, path string, t *TopHeap, progress *atomic.Int64) int64
 	}
 
 	return total
-}
-
-func selectPath() (path string) {
-	if len(os.Args) < 2 {
-		find := exec.Command("find", "-L", "/home/axle/", "-type", "d")
-		fzf := exec.Command("fzf")
-		fzf.Stdin, _ = find.StdoutPipe()
-		fzf.Stderr = os.Stderr
-		err := find.Start()
-		if err != nil {
-			log.Fatal(err)
-		}
-		out, _ := fzf.Output()
-		path = strings.TrimSpace(string(out))
-	} else {
-		path = os.Args[1]
-	}
-	return path
 }
